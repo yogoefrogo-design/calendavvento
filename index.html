@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+>
+  <title>Calendario Avvento Bimbi</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { background-color: #143627; color: #fff; width: 100vw; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+    header { background: #8f1d21; text-align: center; padding: 5px 4px; font-size: 13px; font-weight: bold; border-bottom: 2px solid #d4af37; }
+    #digit-display { background: #0d241a; color: #ffd700; text-align: center; font-size: 12px; padding: 3px; height: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; flex-grow: 1; }
+    .box { background: #b22222; border: 1px dashed #ffd700; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+    .box.opened { background: #2e6f40; border: 1px solid #a3d9a5; color: #ffd700; }
+    .box.locked { background: #3b3b3b; border: 1px solid #555; color: #888; }
+    
+    /* Finestra della sorpresa */
+    #modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.96); flex-direction: column; justify-content: center; align-items: center; padding: 10px; text-align: center; z-index: 10; }
+    #modal h2 { color: #ffd700; font-size: 16px; margin-bottom: 6px; }
+    #modal p { font-size: 14px; line-height: 1.3; margin-bottom: 8px; }
+    #modal-img { max-width: 100%; max-height: 125px; border-radius: 6px; margin-bottom: 8px; display: none; border: 1px solid #ffd700; }
+    #modal-vid { max-width: 100%; max-height: 130px; border-radius: 6px; margin-bottom: 8px; display: none; border: 1px solid #ffd700; background: #000; }
+    #modal-audio-badge { background: #d4af37; color: #000; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; margin-bottom: 8px; display: none; }
+    #modal .hint { font-size: 11px; color: #aaa; border-top: 1px solid #444; padding-top: 5px; width: 100%; }
+  </style>
+
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="112x112" href="./icona.png">
+
+</head>
+<body>
+
+  <header>🎄 Avvento Magico 🎄</header>
+  <div id="digit-display">Digita un numero (1-24)</div>
+  <div class="grid" id="grid"></div>
+
+  <div id="modal">
+    <h2 id="modal-title">Giorno X</h2>
+    <img id="modal-img" src="" alt="Sorpresa">
+    <video id="modal-vid" playsinline></video>
+    <div id="modal-audio-badge">🎵 Canzoncina in riproduzione...</div>
+    <audio id="modal-aud"></audio>
+    <p id="modal-text">Sorpresa!</p>
+    <div class="hint">Premi OK o Indietro per chiudere</div>
+  </div>
+
+  <script>
+    // IMPOSTA A false PER FARE PROVE PRIMA DI DARLO AI BIMBI
+    const BLOCCO_DATA_ATTIVO = true;
+
+    // PERSONALIZZA QUI LE 24 SORPRESE OFFLINE
+    const sorprese = {
+      1: { 
+        testo: "Benvenuti a dicembre! Guarda chi è arrivato!",
+        immagine: "babbo.gif"
+      },
+      2: { 
+        testo: "Un video saluto dal Polo Nord!",
+        video: "saluto.mp4"
+      },
+      3: { 
+        testo: "Ascolta la musica di Natale e balla!",
+        immagine: "renna.gif",
+        audio: "jingle.mp3"
+      },
+      4: { testo: "Buono per una cioccolata calda con panna!" },
+      5: { testo: "Indovinello: Ho la barba bianca e porto i regali. Chi sono?" },
+      6: { testo: "Oggi scegliete voi la storia della buonanotte!" },
+      7: { testo: "Caccia al tesoro: cercate sotto il cuscino del divano!" },
+      8: { testo: "È l'8 dicembre: tutti insieme a fare l'albero!" },
+      9: { testo: "Buono per 10 minuti di solletico!" },
+      10: { testo: "Oggi disegniamo una renna dal naso rosso." },
+      11: { testo: "Piccolo dolcetto nascosto in cucina!" },
+      12: { testo: "Siamo a metà! Babbo Natale sta preparando la slitta." },
+      13: { testo: "Buona Santa Lucia! Guardate se ha lasciato qualcosa..." },
+      14: { testo: "Oggi niente verdura... scherzetto! Però c'è un biscotto!" },
+      15: { testo: "Mancano solo 10 giorni! Scriviamo la letterina?" },
+      16: { testo: "Stasera cinema in salotto con i popcorn!" },
+      17: { testo: "Un abbraccio gigante da mamma e papà!" },
+      18: { testo: "Manca solo una settimana a Natale!" },
+      19: { testo: "Oggi costruiamo una capanna con le coperte!" },
+      20: { testo: "Indovinello: Scendo dal camino ma non mi sporco. Chi sono?" },
+      21: { testo: "È iniziato l'inverno! Facciamo i pupazzi di neve di carta." },
+      22: { testo: "Gli elfi dicono che siete stati bravissimi!" },
+      23: { testo: "Domani è la Vigilia! Prepariamo latte e biscotti per Babbo Natale." },
+      24: { testo: "🎅 BUONA VIGILIA! Correte a guardare sotto l'albero!" }
+    };
+
+    const grid = document.getElementById('grid');
+    const display = document.getElementById('digit-display');
+    const modal = document.getElementById('modal');
+    const modalImg = document.getElementById('modal-img');
+    const modalVid = document.getElementById('modal-vid');
+    const modalAud = document.getElementById('modal-aud');
+    const modalAudBadge = document.getElementById('modal-audio-badge');
+
+    let inputBuffer = "";
+    let inputTimer = null;
+    let hashCount = 0;
+    let hashTimer = null;
+
+    function isGiornoSbloccato(giorno) {
+      if (!BLOCCO_DATA_ATTIVO) return true;
+      const oggi = new Date();
+      const mese = oggi.getMonth();
+      const dataOdierna = oggi.getDate();
+
+      if (mese === 11) return giorno <= dataOdierna;
+      if (mese < 11) return false;
+      return true;
+    }
+
+    function disegnaGriglia() {
+      grid.innerHTML = "";
+      for (let i = 1; i <= 24; i++) {
+        const div = document.createElement('div');
+        div.className = 'box';
+        div.id = 'box-' + i;
+        
+        if (!isGiornoSbloccato(i)) {
+          div.classList.add('locked');
+          div.textContent = "🔒" + i;
+        } else {
+          div.textContent = i;
+          if (localStorage.getItem('avvento_' + i)) {
+            div.classList.add('opened');
+          }
+        }
+        grid.appendChild(div);
+      }
+    }
+
+    function resetCalendario() {
+      for (let i = 1; i <= 24; i++) {
+        localStorage.removeItem('avvento_' + i);
+      }
+      disegnaGriglia();
+      display.textContent = "🔄 Calendario resettato!";
+      setTimeout(() => { display.textContent = "Digita un numero (1-24)"; }, 2000);
+    }
+
+    function apriCasella(num) {
+      if (num >= 1 && num <= 24) {
+        if (!isGiornoSbloccato(num)) {
+          display.textContent = "⏳ Troppo presto per il " + num + " dicembre!";
+          setTimeout(() => { display.textContent = "Digita un numero (1-24)"; }, 2000);
+          inputBuffer = "";
+          return;
+        }
+
+        const dati = sorprese[num] || { testo: "Buone feste!" };
+        document.getElementById('modal-title').textContent = "Giorno " + num;
+        document.getElementById('modal-text').textContent = dati.testo || "";
+
+        modalImg.style.display = 'none';
+        modalVid.style.display = 'none';
+        modalAudBadge.style.display = 'none';
+
+        if (dati.immagine) {
+          modalImg.src = dati.immagine;
+          modalImg.style.display = 'block';
+        }
+
+        if (dati.video) {
+          modalVid.src = dati.video;
+          modalVid.style.display = 'block';
+          modalVid.play().catch(() => {});
+        }
+
+        if (dati.audio) {
+          modalAud.src = dati.audio;
+          modalAudBadge.style.display = 'block';
+          modalAud.play().catch(() => {});
+        }
+
+        modal.style.display = 'flex';
+        document.getElementById('box-' + num).classList.add('opened');
+        localStorage.setItem('avvento_' + num, 'true');
+      } else {
+        display.textContent = "Numero non valido (1-24)";
+        setTimeout(() => { display.textContent = "Digita un numero (1-24)"; }, 1500);
+      }
+      inputBuffer = "";
+    }
+
+    function chiudiModal() {
+      modal.style.display = 'none';
+      modalImg.src = "";
+      modalVid.pause();
+      modalVid.src = "";
+      modalAud.pause();
+      modalAud.src = "";
+      display.textContent = "Digita un numero (1-24)";
+    }
+
+    // Inizializza la griglia all'avvio
+    disegnaGriglia();
+
+    document.addEventListener('keydown', function(e) {
+      if (modal.style.display === 'flex') {
+        if (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Escape' || e.key === 'SoftLeft' || e.key === 'SoftRight') {
+          e.preventDefault();
+          chiudiModal();
+        }
+        return;
+      }
+
+      // Codice segreto: premi # 3 volte di seguito per resettare
+      if (e.key === '#') {
+        clearTimeout(hashTimer);
+        hashCount++;
+        if (hashCount >= 3) {
+          hashCount = 0;
+          resetCalendario();
+        } else {
+          hashTimer = setTimeout(() => { hashCount = 0; }, 1200);
+        }
+        return;
+      }
+
+      if (e.key >= '0' && e.key <= '9') {
+        hashCount = 0;
+        clearTimeout(inputTimer);
+        inputBuffer += e.key;
+        display.textContent = "Casella: " + inputBuffer;
+
+        if (inputBuffer.length === 2 || parseInt(inputBuffer) > 2) {
+          setTimeout(() => apriCasella(parseInt(inputBuffer)), 250);
+        } else {
+          inputTimer = setTimeout(() => {
+            apriCasella(parseInt(inputBuffer));
+          }, 900);
+        }
+      }
+    });
+  </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+</script>
+</body>
+</html>

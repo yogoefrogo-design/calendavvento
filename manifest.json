@@ -1,0 +1,15 @@
+{
+  "name": "Calendario Avvento",
+  "short_name": "Avvento",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d32f2f",
+  "icons": [
+    {
+      "src": "./icona.png",
+      "sizes": "112x112",
+      "type": "image/png"
+    }
+  ]
+}
